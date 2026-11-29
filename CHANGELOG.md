@@ -6,6 +6,18 @@ This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-11-29
+
+Completes the live view fix of 0.4.4. Works with every eufy NVR Gateway from 0.6.0.
+
+### Fixed
+
+- **The 0.4.4 fix didn't apply on most setups.** Homebridge listens on IPv4 and IPv6 at once, so the
+  address the Home app reached it at comes as an IPv4-mapped IPv6 address (`::ffff:192.168.1.10`),
+  which 0.4.4 discarded; the video was still announced and sent as before. It is now unwrapped, as
+  HAP-NodeJS does itself. With FFmpeg debug logging on, the log says which address the video is
+  sent from and which one the Home app connected to.
+
 ## [0.4.4] - 2026-11-29
 
 A fix for live view on hosts with several addresses on the network. Works with every eufy NVR Gateway from 0.6.0.
