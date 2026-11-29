@@ -103,8 +103,10 @@ the model and serial number. You choose:
   loading. The Homebridge log then shows the FFmpeg command of every live view and everything FFmpeg
   says, without Homebridge's own debug mode. Turn it off again afterwards: it is a lot of log.
 - **Experimental – WIP → Video codec**: *Automatic* passes the gateway's H.264 to HomeKit as it is
-  (`copy`, almost no CPU), and converts with `libx264` when the stream is H.265, which HomeKit can't
-  play, or when the gateway doesn't know the camera's format yet. It is decided again at every
+  (`copy`, almost no CPU) when it is at most 1920 x 1080 (or 1600 x 1200), and converts with
+  `libx264` to the size HomeKit asks for when the stream is larger (most eufy cameras: 2K and 3K),
+  when it is H.265, which HomeKit can't play, or when the gateway doesn't know the camera's format
+  yet. It is decided again at every
   Homebridge start.
 
 Press *Save* and restart Homebridge. Then add each camera in the Home app (*Add Accessory*, *More

@@ -6,6 +6,15 @@ This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge
 
 ## [Unreleased]
 
+### Fixed
+
+- **Live view kept loading** for cameras whose H.264 stream is larger than HomeKit plays, e.g. a
+  2048 x 1536 doorbell or a 3K SoloCam with `"transcode": true` on the gateway. The automatic video
+  codec passed such a stream through unchanged (`copy`), outside the sizes and H.264 levels the
+  plugin offers HomeKit, so the Home app got video it couldn't show. It now converts it (`libx264`)
+  to the size HomeKit asks for, and passes through only streams up to 1920 x 1080 (or 1600 x 1200).
+  A codec chosen by hand on the settings page stays as it is.
+
 ## [0.4.2] - 2026-11-29
 
 A switch for troubleshooting live view. Works with every eufy NVR Gateway from 0.6.0.

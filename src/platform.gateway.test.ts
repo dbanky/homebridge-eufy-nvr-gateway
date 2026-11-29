@@ -106,7 +106,7 @@ describe('the automatic video codec', () => {
     const gateway = (platform as any).gateway
     return { platform, log, gateway, camera: () => cameraConfigs(platform).get('uuid-Garden') }
   }
-  const status = (video: object) => async () => ({ cameras: [{ name: 'garden', serial: 's', state: 'IDLE', video }] })
+  const status = (video: object, resolution = '1920x1080') => async () => ({ cameras: [{ name: 'garden', serial: 's', state: 'IDLE', resolution, video }] })
 
   it('is picked from the gateway at startup when the config has none', async () => {
     const { platform, gateway, camera, log } = platformWith()
@@ -114,6 +114,14 @@ describe('the automatic video codec', () => {
     await platform.checkGateway()
     expect(camera().videoConfig.vcodec).toBe('copy')
     expect(log.info).toHaveBeenCalledWith(expect.stringContaining('[Garden] Video codec copy (automatic)'))
+  })
+
+  it('converts an H.264 stream larger than HomeKit plays', async () => {
+    const { platform, gateway, camera, log } = platformWith()
+    gateway.status = status({ codec: 'h264', cameraCodec: 'hevc', converted: true, transcode: true }, '2048x1536')
+    await platform.checkGateway()
+    expect(camera().videoConfig.vcodec).toBe('libx264')
+    expect(log.info).toHaveBeenCalledWith(expect.stringContaining('2048 x 1536, larger than HomeKit plays'))
   })
 
   it('converts an H.265 stream', async () => {

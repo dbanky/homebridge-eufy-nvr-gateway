@@ -52,18 +52,37 @@ describe('brandingFor', () => {
 })
 
 describe('codecFor', () => {
-  it('passes H.264 through when the camera sends H.264', () => {
-    expect(codecFor({ video: { codec: 'h264', cameraCodec: 'h264', converted: false } }).vcodec).toBe('copy')
+  const hd = '1920x1080'
+
+  it('passes H.264 through when the camera sends H.264 at a size HomeKit plays', () => {
+    expect(codecFor({ resolution: hd, video: { codec: 'h264', cameraCodec: 'h264', converted: false } }).vcodec).toBe('copy')
+    expect(codecFor({ resolution: '1600x1200', video: { codec: 'h264', cameraCodec: 'h264', converted: false } }).vcodec).toBe('copy')
   })
 
   it('passes the gateway\'s own H.264 through when it converts the camera ("transcode": true)', () => {
-    expect(codecFor({ video: { codec: 'h264', cameraCodec: 'hevc', converted: true, transcode: true } }).vcodec).toBe('copy')
-    expect(codecFor({ video: { codec: 'h264', cameraCodec: null, converted: true, transcode: true } }).vcodec).toBe('copy')
+    expect(codecFor({ resolution: hd, video: { codec: 'h264', cameraCodec: 'hevc', converted: true, transcode: true } }).vcodec).toBe('copy')
+    expect(codecFor({ resolution: hd, video: { codec: 'h264', cameraCodec: null, converted: true, transcode: true } }).vcodec).toBe('copy')
+  })
+
+  it('converts H.264 larger than HomeKit plays, also the gateway\'s own: the Home app would keep loading', () => {
+    for (const resolution of ['2048x1536', '2880x1616', '1920x1200']) {
+      for (const video of [{ codec: 'h264', cameraCodec: 'h264', converted: false }, { codec: 'h264', cameraCodec: 'hevc', converted: true, transcode: true }]) {
+        const choice = codecFor({ resolution, video })
+        expect(choice.vcodec, resolution).toBe('libx264')
+        expect(choice.note).toMatch(/larger than HomeKit plays/)
+      }
+    }
+  })
+
+  it('converts H.264 of unknown size, to be safe', () => {
+    const choice = codecFor({ video: { codec: 'h264', cameraCodec: 'h264', converted: false } })
+    expect(choice.vcodec).toBe('libx264')
+    expect(choice.note).toMatch(/doesn't say the size/)
   })
 
   it('tells "transcode": true from the text of gateways that don\'t report it', () => {
-    expect(codecFor({ video: { codec: 'h264', cameraCodec: null, converted: true, text: 'H.264 · converted' } }).vcodec).toBe('copy')
-    expect(codecFor({ video: { codec: 'h264', cameraCodec: null, converted: true, text: 'H.264 · converted until the camera\'s format is known' } }).vcodec).toBe('libx264')
+    expect(codecFor({ resolution: hd, video: { codec: 'h264', cameraCodec: null, converted: true, text: 'H.264 · converted' } }).vcodec).toBe('copy')
+    expect(codecFor({ resolution: hd, video: { codec: 'h264', cameraCodec: null, converted: true, text: 'H.264 · converted until the camera\'s format is known' } }).vcodec).toBe('libx264')
   })
 
   it('converts H.265, which HomeKit cannot play', () => {
@@ -98,7 +117,7 @@ describe('discover', () => {
     )
     expect(found).toMatchObject({ url: 'http://192.168.1.10:8099', version: '0.5.1', rtspPort: 8554, rtspLogin: true })
     expect(found.cameras.map(c => [c.name, c.audio, c.codec.vcodec, c.branding.model])).toEqual([
-      ['front-door', true, 'copy', 'Video Doorbell'],
+      ['front-door', true, 'libx264', 'Video Doorbell'], // H.264, but 2048 x 1536: larger than HomeKit plays
       ['garden', false, 'libx264', 'SoloCam S340'],
     ])
     expect(found.cameras[0].source).toBe('-rtsp_transport tcp -i rtsp://nvr:***@192.168.1.10:8554/front-door')
