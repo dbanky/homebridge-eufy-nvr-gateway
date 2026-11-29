@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import os from 'node:os'
 import { env } from 'node:process'
 import readline from 'node:readline'
+import { hidePassword } from './gateway.js'
 import { FfmpegProgress } from './settings.js'
 
 export class FfmpegProcess {
@@ -18,7 +19,7 @@ export class FfmpegProcess {
   readonly stdin: Writable
 
   constructor(cameraName: string, sessionId: string, videoProcessor: string, ffmpegArgs: string, log: Logger, debug = false, delegate: StreamingDelegate, callback?: StreamRequestCallback) {
-    log.debug(`Stream command: ${videoProcessor} ${ffmpegArgs}`, cameraName, debug)
+    log.debug(`Stream command: ${videoProcessor} ${hidePassword(ffmpegArgs)}`, cameraName, debug)
 
     let started = false
     const startTime = Date.now()
@@ -46,7 +47,8 @@ export class FfmpegProcess {
       input: this.process.stderr,
       terminal: false,
     })
-    stderr.on('line', (line: string) => {
+    stderr.on('line', (raw: string) => {
+      const line = hidePassword(raw) // FFmpeg names its input with the login ("Input #0, rtsp, from 'rtsp://…'")
       if (callback) {
         callback()
         callback = undefined

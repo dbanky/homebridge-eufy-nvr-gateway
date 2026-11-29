@@ -4,7 +4,7 @@ import { Buffer } from 'node:buffer'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { GatewayClient, gatewayProblem, WakeKeeper } from './gateway.js'
+import { GatewayClient, gatewayProblem, hidePassword, WakeKeeper } from './gateway.js'
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -28,6 +28,21 @@ describe('gatewayProblem', () => {
     expect(gatewayProblem({ url: '192.168.1.10:8099' })).toMatch(/http:\/\/ or https:\/\//)
     expect(gatewayProblem({ url: 'http://exa mple' })).toMatch(/is not a URL/)
     expect(gatewayProblem({ url: 'rtsp://192.168.1.10:8554' })).toMatch(/http:\/\/ or https:\/\//)
+  })
+})
+
+describe('hidePassword', () => {
+  it('hides the password of every login in a command or log line', () => {
+    const args = '-rtsp_transport tcp -i rtsp://protect:s3cr%40t@192.168.1.10:8554/front-door -an -codec:v libx264'
+    expect(hidePassword(args)).toBe('-rtsp_transport tcp -i rtsp://protect:***@192.168.1.10:8554/front-door -an -codec:v libx264')
+    expect(hidePassword('Input #0, rtsp, from \'rtsp://a:b@h/x\': to rtsp://c:d@h/y'))
+      .toBe('Input #0, rtsp, from \'rtsp://a:***@h/x\': to rtsp://c:***@h/y')
+  })
+
+  it('leaves text without a password as it is', () => {
+    for (const text of ['rtsp://192.168.1.10:8554/garden', 'rtsp://user@host/garden', 'frame=  42 fps=15']) {
+      expect(hidePassword(text)).toBe(text)
+    }
   })
 })
 

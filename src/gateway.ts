@@ -65,6 +65,10 @@ export function gatewayProblem(config?: GatewayConfig): string | null {
   return null
 }
 
+// A URL's login with the password hidden (rtsp://user:***@host/…), for anything that may be logged
+// or shown. encodeURIComponent in rtspUrl() keeps ':', '@' and '/' out of the password itself.
+export const hidePassword = (text: string): string => text.replace(/\/\/([^:@/\s]+):[^@/\s]*@/g, '//$1:***@')
+
 const cameraPath = (camera: string, action: string): string => `/api/cameras/${encodeURIComponent(camera)}/${action}`
 
 export class GatewayClient {

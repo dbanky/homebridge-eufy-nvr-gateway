@@ -217,6 +217,13 @@
       }));
       details.append(modeBoxes);
       showModeBoxes();
+      // videoConfig.debug: the stream's FFmpeg command and every FFmpeg line go to the Homebridge log
+      // (as normal lines, no Homebridge debug mode needed). Left out when off, the default.
+      details.append(toggle(`cam${index}Debug`, 'Log the live view\'s FFmpeg output (for troubleshooting)', !!c.videoConfig.debug, false, async (on) => {
+        if (on) c.videoConfig.debug = true;
+        else delete c.videoConfig.debug;
+        await store();
+      }));
 
       const codec = el('select', { class: 'form-select', id: `cam${index}Codec` },
         el('option', { value: '', text: `Automatic (now: ${d.codec.vcodec})` }),

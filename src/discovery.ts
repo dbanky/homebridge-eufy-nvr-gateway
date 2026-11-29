@@ -5,7 +5,7 @@
 import type { EufyMode, GatewayConfig } from './gateway.js'
 import type { CameraConfig } from './settings.js'
 
-import { DEFAULT_RTSP_PORT, GatewayClient } from './gateway.js'
+import { DEFAULT_RTSP_PORT, GatewayClient, hidePassword } from './gateway.js'
 
 export const DEFAULT_WEB_PORT = 8099
 
@@ -130,8 +130,6 @@ export function codecFor(camera: Pick<GatewayCameraStatus, 'video'>): CodecChoic
     note: 'The gateway doesn\'t know yet whether this camera sends H.264 or H.265 (it learns that the first time the camera wakes): converted to H.264 to be safe.',
   }
 }
-
-const hidePassword = (source: string): string => source.replace(/\/\/([^:@/]+):[^@/]*@/, '//$1:***@')
 
 export async function discover(gateway: GatewayConfig, client?: Pick<GatewayClient, 'status' | 'devices'>): Promise<Discovery> {
   const url = normalizeGatewayAddress(gateway.url ?? '')

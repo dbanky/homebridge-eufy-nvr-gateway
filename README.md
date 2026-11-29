@@ -99,6 +99,9 @@ the model and serial number. You choose:
   is left alone. If motion starts *while* you watch, closing the live view still ends the session,
   which also stops an NVR's recording of it; turn this off if an NVR records the camera and that
   matters to you. Off, the camera sleeps when the gateway's hold time ends (30 seconds by default).
+- **Log the live view's FFmpeg output** (off by default): for troubleshooting a live view that keeps
+  loading. The Homebridge log then shows the FFmpeg command of every live view and everything FFmpeg
+  says, without Homebridge's own debug mode. Turn it off again afterwards: it is a lot of log.
 - **Experimental – WIP → Video codec**: *Automatic* passes the gateway's H.264 to HomeKit as it is
   (`copy`, almost no CPU), and converts with `libx264` when the stream is H.265, which HomeKit can't
   play, or when the gateway doesn't know the camera's format yet. It is decided again at every
@@ -160,6 +163,7 @@ What the settings page writes, for reference:
 | `cameras[].sleepWhenStreamEnds` | The camera sleeps as soon as the last viewer leaves, if live view woke it (default `true`); `false`: when the gateway's hold time ends |
 | `cameras[].videoConfig.audio` | Sound in the Home app |
 | `cameras[].videoConfig.vcodec` | `copy` or `libx264`; left out, it is chosen at every start |
+| `cameras[].videoConfig.debug` | `true`: the live view's FFmpeg command and output go to the Homebridge log (default off) |
 
 The model, serial number and firmware shown in the Home app (`manufacturer`, `model`,
 `serialNumber`, `firmwareRevision`) are filled in from the gateway when left out.

@@ -4,6 +4,15 @@ All notable changes to this project. Versions follow [Semantic Versioning](https
 This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge-plugins/homebridge-camera-ffmpeg)
 4.1.0; its own history is in [its changelog](https://github.com/homebridge-plugins/homebridge-camera-ffmpeg/blob/latest/CHANGELOG.md).
 
+## [Unreleased]
+
+### Added
+
+- **Log the live view's FFmpeg output**, a switch per camera on the settings page
+  (`videoConfig.debug`). It was only settable in the JSON config, since the settings page replaces
+  Homebridge's standard form. On, the Homebridge log shows each live view's FFmpeg command and
+  everything FFmpeg says, for troubleshooting a live view that keeps loading.
+
 ## [0.4.1] - 2026-11-12
 
 Maintenance. Works with every eufy NVR Gateway from 0.6.0, including
