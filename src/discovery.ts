@@ -109,39 +109,15 @@ export function brandingFor(camera: Pick<GatewayCameraStatus, 'serial' | 'model'
   }
 }
 
-// The largest pictures the plugin offers HomeKit (streamingDelegate.ts): 1920 x 1080 and 1600 x 1200.
-// A bigger stream passed through as it is (e.g. a 2048 x 1536 doorbell, H.264 level 5.0) is outside
-// what HomeKit negotiated: the Home app gets the packets but never shows a picture, it keeps loading.
-const HOMEKIT_MAX_SIZES: Array<[number, number]> = [[1920, 1080], [1600, 1200]]
-
-// The stream's size from the gateway's "2048x1536", or null when it doesn't say.
-function sizeOf(resolution?: string): [number, number] | null {
-  const match = /^(\d+)\s*x\s*(\d+)$/i.exec(resolution?.trim() ?? '')
-  return match ? [Number(match[1]), Number(match[2])] : null
-}
-
-function fitsHomeKit([width, height]: [number, number]): boolean {
-  return HOMEKIT_MAX_SIZES.some(([w, h]) => width <= w && height <= h)
-}
-
 // "copy" passes the gateway's video to HomeKit as it is (no conversion, almost no CPU). HomeKit
-// only plays H.264, so a camera whose stream is or may become H.265 is converted instead, and so is
-// one larger than HomeKit plays (or of unknown size): converted, it gets the size HomeKit asks for.
-export function codecFor(camera: Pick<GatewayCameraStatus, 'video' | 'resolution'>): CodecChoice {
+// only plays H.264, so a camera whose stream is or may become H.265 is converted instead.
+export function codecFor(camera: Pick<GatewayCameraStatus, 'video'>): CodecChoice {
   const video = camera.video ?? {}
   // "transcode": true on the gateway: its stream is H.264 at one size, always. Gateways before
   // 0.5.2 don't report it; their text says "converted until the camera's format is known" when not.
   const transcoding = video.transcode ?? (!!video.converted && !!video.text && !video.text.includes('until'))
   if (video.codec === 'hevc' || (!transcoding && video.cameraCodec === 'hevc')) {
     return { vcodec: 'libx264', note: 'The gateway streams this camera as H.265, which HomeKit can\'t play: converted to H.264.' }
-  }
-  const size = sizeOf(camera.resolution)
-  const h264 = video.codec === 'h264' && (transcoding || video.cameraCodec === 'h264')
-  if (h264 && !size) {
-    return { vcodec: 'libx264', note: 'The gateway doesn\'t say the size of this camera\'s H.264 stream, so it may be larger than HomeKit plays: converted to H.264 to be safe.' }
-  }
-  if (h264 && size && !fitsHomeKit(size)) {
-    return { vcodec: 'libx264', note: `The gateway's H.264 stream is ${size[0]} x ${size[1]}, larger than HomeKit plays (at most 1920 x 1080): converted to H.264 at the size HomeKit asks for.` }
   }
   if (video.codec === 'h264' && transcoding) {
     return { vcodec: 'copy', note: 'The gateway already converts this camera to H.264 at one fixed size: it goes to HomeKit as it is.' }
