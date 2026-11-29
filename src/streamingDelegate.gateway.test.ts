@@ -7,7 +7,7 @@ import { Buffer } from 'node:buffer'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { StreamingDelegate } from './streamingDelegate.js'
+import { streamAddress, StreamingDelegate } from './streamingDelegate.js'
 
 const ffmpegRuns: string[] = []
 
@@ -18,6 +18,7 @@ vi.mock('./ffmpeg.js', () => ({
     return { stop: vi.fn(), stdin: { end: vi.fn() } }
   }),
 }))
+vi.mock('pick-port', () => ({ pickPort: vi.fn(async () => 51000) }))
 vi.mock('node:dgram', () => ({
   createSocket: () => ({ on: vi.fn(), bind: vi.fn(), close: vi.fn() }),
 }))
@@ -31,7 +32,7 @@ vi.mock('homebridge', () => ({
 }))
 
 const hap = {
-  CameraController: vi.fn().mockImplementation(() => ({ forceStopStreamingSession: vi.fn() })),
+  CameraController: Object.assign(vi.fn().mockImplementation(() => ({ forceStopStreamingSession: vi.fn() })), { generateSynchronisationSource: () => 7 }),
   SRTPCryptoSuites: { AES_CM_128_HMAC_SHA1_80: 0 },
   H264Profile: { BASELINE: 0, MAIN: 1, HIGH: 2 },
   H264Level: { LEVEL3_1: 0, LEVEL3_2: 1, LEVEL4_0: 2 },
@@ -162,5 +163,48 @@ describe('the stream\'s log line', () => {
     expect(started()).toBe('Starting video stream: 1920 x 1080, converted to H.264 (libx264), 30 fps, 2000 kbps')
     expect(started()).not.toMatch(/\?\?\?|native/)
     delegate.wakeKeeper!.shutdown()
+  })
+})
+
+describe('the live view\'s address', () => {
+  const prepare = (sourceAddress: string, addressVersion = 'ipv4') => ({
+    sessionID: 's1',
+    sourceAddress,
+    targetAddress: '192.168.1.50',
+    addressVersion,
+    video: { port: 50000, srtpCryptoSuite: 0, srtp_key: Buffer.alloc(16), srtp_salt: Buffer.alloc(14) },
+    audio: { port: 50002, srtpCryptoSuite: 0, srtp_key: Buffer.alloc(16), srtp_salt: Buffer.alloc(14) },
+  }) as any
+
+  it('is the address the Home app reached us at, announced to it and sent from', async () => {
+    // A host with several addresses on the network (one per camera for an NVR): HAP alone would
+    // announce the interface's first one, and FFmpeg send from whichever the routing table picks.
+    const delegate = new StreamingDelegate(log, config(), api, hap, {} as PlatformAccessory, undefined, gatewayCamera())
+    const callback = vi.fn()
+    await delegate.prepareStream(prepare('192.168.1.10'), callback)
+    expect(callback.mock.calls[0][1].addressOverride).toBe('192.168.1.10')
+
+    delegate.handleStreamRequest(startRequest('s1'), vi.fn())
+    expect(ffmpegRuns.at(-1)).toContain('srtp://192.168.1.50:50000?rtcpport=50000&localaddr=192.168.1.10&pkt_size=1316')
+    delegate.wakeKeeper!.shutdown()
+  })
+
+  it('is left to HAP when it can\'t be used', async () => {
+    const delegate = new StreamingDelegate(log, config(), api, hap, {} as PlatformAccessory, undefined, gatewayCamera())
+    const callback = vi.fn()
+    await delegate.prepareStream(prepare(''), callback)
+    expect(callback.mock.calls[0][1].addressOverride).toBeUndefined()
+    delegate.handleStreamRequest(startRequest('s1'), vi.fn())
+    expect(ffmpegRuns.at(-1)).not.toContain('localaddr')
+    delegate.wakeKeeper!.shutdown()
+  })
+
+  it('takes only an address of the session\'s IP version, and no IPv6 link-local one', () => {
+    expect(streamAddress('192.168.1.10', false)).toBe('192.168.1.10')
+    expect(streamAddress('fd00::10', true)).toBe('fd00::10')
+    expect(streamAddress('192.168.1.10', true)).toBeUndefined()
+    expect(streamAddress('fd00::10', false)).toBeUndefined()
+    expect(streamAddress('fe80::1', true)).toBeUndefined()
+    expect(streamAddress(undefined, false)).toBeUndefined()
   })
 })

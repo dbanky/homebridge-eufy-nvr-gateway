@@ -119,6 +119,9 @@ export interface Mp4Session {
 export interface SessionInfo {
     address: string // address of the HAP controller
     ipv6: boolean
+    // Our address the controller connected to (HAP's sourceAddress): announced to it as the stream's
+    // address, and the video and sound are sent from it. Unset: HAP and the routing table decide.
+    localAddress?: string
   
     videoPort: number
     videoReturnPort: number

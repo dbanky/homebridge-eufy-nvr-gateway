@@ -6,6 +6,15 @@ This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge
 
 ## [Unreleased]
 
+### Fixed
+
+- **Live view kept loading on a host with several addresses on the network**, e.g. a NAS with an
+  extra (macvlan) address per camera for an NVR such as UniFi Protect. HomeKit was told one address
+  for the video (the first of the network interface), while FFmpeg sent it from whichever address
+  the routing table picked; the Home app drops video from an address it wasn't told and keeps
+  loading. The video and sound are now announced at, and sent from, the address the Home app
+  reached Homebridge at.
+
 ## [0.4.3] - 2026-11-29
 
 A fix for live view that kept loading. Works with every eufy NVR Gateway from 0.6.0.

@@ -7,6 +7,7 @@ import type { Logger } from './logger.js'
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { createSocket, Socket } from 'node:dgram'
+import { isIP } from 'node:net'
 import { env } from 'node:process'
 
 import { defaultFfmpegPath } from '@homebridge/camera-utils'
@@ -33,6 +34,23 @@ export interface GatewayCamera {
 }
 
 const CODEC_NAMES: Record<string, string> = { h264: 'H.264', hevc: 'H.265' }
+
+// The address a live view's video is announced at and sent from: the one the Home app reached us
+// at. HAP itself announces the first IPv4 address of that network interface, and FFmpeg sends from
+// whatever address the routing table picks. On a host with several addresses on the same network
+// (e.g. a NAS with a macvlan address per camera for an NVR) those can differ, and the Home app drops
+// video that comes from another address than it was told: it keeps loading. Undefined when the
+// address can't be used for that (missing, of the other IP version, or IPv6 link-local, whose scope
+// HAP strips).
+export function streamAddress(sourceAddress: string | undefined, ipv6: boolean): string | undefined {
+  if (!sourceAddress || isIP(sourceAddress) !== (ipv6 ? 6 : 4)) {
+    return undefined
+  }
+  if (ipv6 && /^fe[89ab]/i.test(sourceAddress)) {
+    return undefined
+  }
+  return sourceAddress
+}
 
 export class StreamingDelegate implements CameraStreamingDelegate {
   private readonly hap: HAP
@@ -350,9 +368,11 @@ export class StreamingDelegate implements CameraStreamingDelegate {
     const audioReturnPort = await pickPort(options)
     const audioSSRC = this.hap.CameraController.generateSynchronisationSource()
 
+    const localAddress = streamAddress(request.sourceAddress, ipv6)
     const sessionInfo: SessionInfo = {
       address: request.targetAddress,
       ipv6,
+      localAddress,
 
       videoPort: request.video.port,
       videoReturnPort,
@@ -384,6 +404,10 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       },
     }
 
+    if (localAddress) {
+      response.addressOverride = localAddress
+    }
+
     this.pendingSessions.set(request.sessionID, sessionInfo)
     callback(undefined, response)
   }
@@ -403,6 +427,9 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       }
 
       const resolution = this.determineResolution(request.video, false)
+      // Send from the address the Home app was told (streamAddress); FFmpeg's srtp:// passes it to UDP.
+      const localaddr = sessionInfo.localAddress ? `&localaddr=${sessionInfo.localAddress}` : ''
+      this.log.debug(`Stream to ${sessionInfo.address}, from ${sessionInfo.localAddress ?? 'the address the routing table picks'}`, this.cameraName, this.videoConfig.debug)
 
       let fps = (this.videoConfig.maxFPS !== undefined
         && (this.videoConfig.forceMax || request.video.fps > this.videoConfig.maxFPS))
@@ -444,7 +471,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
         + ` -srtp_out_suite AES_CM_128_HMAC_SHA1_80`
         + ` -srtp_out_params ${sessionInfo.videoSRTP.toString('base64')
         } srtp://${sessionInfo.address}:${sessionInfo.videoPort
-        }?rtcpport=${sessionInfo.videoPort}&pkt_size=${mtu}`
+        }?rtcpport=${sessionInfo.videoPort}${localaddr}&pkt_size=${mtu}`
 
       if (this.videoConfig.audio) {
         if (request.audio.codec === AudioStreamingCodecType.OPUS || request.audio.codec === AudioStreamingCodecType.AAC_ELD) {
@@ -468,7 +495,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
             + ` -srtp_out_suite AES_CM_128_HMAC_SHA1_80`
             + ` -srtp_out_params ${sessionInfo.audioSRTP.toString('base64')
             } srtp://${sessionInfo.address}:${sessionInfo.audioPort
-            }?rtcpport=${sessionInfo.audioPort}&pkt_size=188`
+            }?rtcpport=${sessionInfo.audioPort}${localaddr}&pkt_size=188`
         } else {
           this.log.error(`Unsupported audio codec requested: ${request.audio.codec}`, this.cameraName)
         }
