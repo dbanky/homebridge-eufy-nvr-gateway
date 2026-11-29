@@ -6,6 +6,10 @@ This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-11-29
+
+A fix for live view on hosts with several addresses on the network. Works with every eufy NVR Gateway from 0.6.0.
+
 ### Fixed
 
 - **Live view kept loading on a host with several addresses on the network**, e.g. a NAS with an
