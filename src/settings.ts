@@ -122,6 +122,7 @@ export interface SessionInfo {
     // Our address the controller connected to (HAP's sourceAddress): announced to it as the stream's
     // address, and the video and sound are sent from it. Unset: HAP and the routing table decide.
     localAddress?: string
+    sourceAddress?: string // HAP's sourceAddress as it came, for the log
   
     videoPort: number
     videoReturnPort: number

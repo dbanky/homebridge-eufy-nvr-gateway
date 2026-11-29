@@ -181,7 +181,7 @@ describe('the live view\'s address', () => {
     // announce the interface's first one, and FFmpeg send from whichever the routing table picks.
     const delegate = new StreamingDelegate(log, config(), api, hap, {} as PlatformAccessory, undefined, gatewayCamera())
     const callback = vi.fn()
-    await delegate.prepareStream(prepare('192.168.1.10'), callback)
+    await delegate.prepareStream(prepare('::ffff:192.168.1.10'), callback)
     expect(callback.mock.calls[0][1].addressOverride).toBe('192.168.1.10')
 
     delegate.handleStreamRequest(startRequest('s1'), vi.fn())
@@ -201,6 +201,11 @@ describe('the live view\'s address', () => {
 
   it('takes only an address of the session\'s IP version, and no IPv6 link-local one', () => {
     expect(streamAddress('192.168.1.10', false)).toBe('192.168.1.10')
+    // Homebridge's dual-stack listener: an IPv4 session's address comes IPv4-mapped.
+    expect(streamAddress('::ffff:192.168.1.10', false)).toBe('192.168.1.10')
+    expect(streamAddress('::FFFF:192.168.1.10', false)).toBe('192.168.1.10')
+    expect(streamAddress('::192.168.1.10', false)).toBe('192.168.1.10')
+    expect(streamAddress('fd00::10%eth0', true)).toBeUndefined()
     expect(streamAddress('fd00::10', true)).toBe('fd00::10')
     expect(streamAddress('192.168.1.10', true)).toBeUndefined()
     expect(streamAddress('fd00::10', false)).toBeUndefined()

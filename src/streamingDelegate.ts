@@ -40,16 +40,21 @@ const CODEC_NAMES: Record<string, string> = { h264: 'H.264', hevc: 'H.265' }
 // whatever address the routing table picks. On a host with several addresses on the same network
 // (e.g. a NAS with a macvlan address per camera for an NVR) those can differ, and the Home app drops
 // video that comes from another address than it was told: it keeps loading. Undefined when the
-// address can't be used for that (missing, of the other IP version, or IPv6 link-local, whose scope
-// HAP strips).
+// address can't be used for that (missing, of the other IP version, or IPv6 link-local).
+// HAP passes the socket's raw address: on Homebridge's dual-stack listener an IPv4 session's is
+// IPv4-mapped ("::ffff:192.168.1.10"), which is unwrapped the way HAP-NodeJS does it itself.
 export function streamAddress(sourceAddress: string | undefined, ipv6: boolean): string | undefined {
-  if (!sourceAddress || isIP(sourceAddress) !== (ipv6 ? 6 : 4)) {
+  let address = (sourceAddress ?? '').trim()
+  if (!ipv6) {
+    address = address.replace(/^::ffff:/i, '').replace(/^::(?=(?:\d{1,3}\.){3}\d{1,3}$)/, '')
+  }
+  if (!address || address.includes('%') || isIP(address) !== (ipv6 ? 6 : 4)) {
     return undefined
   }
-  if (ipv6 && /^fe[89ab]/i.test(sourceAddress)) {
+  if (ipv6 && /^fe[89ab]/i.test(address)) {
     return undefined
   }
-  return sourceAddress
+  return address
 }
 
 export class StreamingDelegate implements CameraStreamingDelegate {
@@ -373,6 +378,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       address: request.targetAddress,
       ipv6,
       localAddress,
+      sourceAddress: request.sourceAddress,
 
       videoPort: request.video.port,
       videoReturnPort,
@@ -429,7 +435,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       const resolution = this.determineResolution(request.video, false)
       // Send from the address the Home app was told (streamAddress); FFmpeg's srtp:// passes it to UDP.
       const localaddr = sessionInfo.localAddress ? `&localaddr=${sessionInfo.localAddress}` : ''
-      this.log.debug(`Stream to ${sessionInfo.address}, from ${sessionInfo.localAddress ?? 'the address the routing table picks'}`, this.cameraName, this.videoConfig.debug)
+      this.log.debug(`Stream to ${sessionInfo.address}, from ${sessionInfo.localAddress ?? 'the address the routing table picks'} (Home app connected to ${sessionInfo.sourceAddress || 'an unknown address'})`, this.cameraName, this.videoConfig.debug)
 
       let fps = (this.videoConfig.maxFPS !== undefined
         && (this.videoConfig.forceMax || request.video.fps > this.videoConfig.maxFPS))
