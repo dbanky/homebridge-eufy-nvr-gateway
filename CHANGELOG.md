@@ -6,6 +6,18 @@ This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-11-29
+
+Full-size live view again, without conversion. Works with every eufy NVR Gateway from 0.6.0.
+
+### Changed
+
+- **The automatic video codec passes the gateway's H.264 through again** (`copy`), at any size, as
+  before 0.4.3, which converted streams larger than 1920 x 1080 with `libx264`. That conversion
+  wasn't what kept live view loading: the address fixed in 0.4.4 and 0.4.5 was, and the Home app
+  plays the gateway's full-size H.264 as it is. H.265, and a stream whose format the gateway doesn't
+  know yet, are still converted. A codec chosen on the settings page stays as it is.
+
 ## [0.4.5] - 2026-11-29
 
 Completes the live view fix of 0.4.4. Works with every eufy NVR Gateway from 0.6.0.
