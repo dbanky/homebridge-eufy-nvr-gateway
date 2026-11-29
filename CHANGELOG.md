@@ -6,6 +6,10 @@ This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-11-29
+
+A fix for live view that kept loading. Works with every eufy NVR Gateway from 0.6.0.
+
 ### Fixed
 
 - **Live view kept loading** for cameras whose H.264 stream is larger than HomeKit plays, e.g. a
