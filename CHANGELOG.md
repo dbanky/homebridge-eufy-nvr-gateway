@@ -6,12 +6,17 @@ This plugin is based on [Homebridge Camera FFmpeg](https://github.com/homebridge
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-11-29
+
+A switch for troubleshooting live view. Works with every eufy NVR Gateway from 0.6.0.
+
 ### Added
 
 - **Log the live view's FFmpeg output**, a switch per camera on the settings page
   (`videoConfig.debug`). It was only settable in the JSON config, since the settings page replaces
   Homebridge's standard form. On, the Homebridge log shows each live view's FFmpeg command and
-  everything FFmpeg says, for troubleshooting a live view that keeps loading.
+  everything FFmpeg says, for troubleshooting a live view that keeps loading. The stream password
+  is hidden in that log (`rtsp://user:***@…`), so it can be shared.
 
 ## [0.4.1] - 2026-11-12
 
